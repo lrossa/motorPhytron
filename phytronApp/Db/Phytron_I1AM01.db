@@ -1140,11 +1140,15 @@ record(ai, "$(P)$(M)-MOTOR-TEMP")
 }
 
 ################################################################################
-# Brake output (digital output) for releasing motor brake
+# define the digital output thats used for automated motor brake 
+# example 1.1 first DIO module first DO also -1.1 for reversed output
+# its not used to open or release the brake from operator
+# if turned off (0.0) it may keep the brakes state
+# ! to change the brake state trigger the corresponding DO direct
 ################################################################################
 record(ao, "$(P)$(M)-BRAKE-OUTPUT")
 {
-    field(DESC, "Brake output")
+    field(DESC, "conf DO used for brake output(+-n.n or 0.0)")
     field(DTYP, "asynFloat64")
     field(OUT, "@asyn($(PORT), $(ADDR), $(TIMEOUT))AXIS_BRAKE_OUTPUT")
     info(asyn:READBACK, "1")
