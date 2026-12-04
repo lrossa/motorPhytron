@@ -237,7 +237,17 @@ phytronController::phytronController(phytronController::TYPE iCtrlType, const ch
     else
       sendPhytronCommand(std::string("IM0"), sCtrlType_);
     sCtrlType_ = escapeC(sCtrlType_);
-
+/*
+IVDie Anzahl der Module auslesen.
+IVAIOnSystem Softwarestand des n-ten AIOM Moduls lesen.
+IVIOnSystem Softwarestand des n-ten DIOM Moduls lesen.
+IVIDXnSystem Softwarestand des n-ten I1AM oder IDX Moduls lesen.
+IVMSystem Softwarestand des MCM Moduls lesen.
+IV0Die Softwareversion des MCM Moduls lesen (Loader, System-Lib,
+MiniLog System)
+IVmDie Softwareversion des Moduls m (Loader, System-Lib, MiniLog
+System) wird gelesen (NUR PC).
+*/
     startPoller(iMovingPollPeriod, iIdlePollPeriod, 5);
   }
 }
@@ -2084,9 +2094,24 @@ bool phytronAxis::parseAnswer(std::vector<std::string> &asValues)
   else
     bMoving = (iAxisStatus & 1) != 0;
   setIntegerParam(pC_->motorStatusDone_, bMoving ? 0 : 1);
-  if (!iOldDone && !bMoving) // axis stopped
-    setBrakeOutput(NULL, 0);
+//CHANGE wait a bit before breakes hit! a stepscan would otherwise stress the mechanic too much
 
+// if (!iOldDone && !bMoving) // axis stopped
+//   setBrakeOutput(NULL, 0);
+    if (!iOldDone && !bMoving && ) { // axis just stopped
+        epicsTimeGetCurrent(&brakeIdleSince_);
+        brakeEngagePending_ = true;
+    }
+
+    if (brakeEngagePending_ && !bMoving) {
+        epicsTimeStamp now;
+        epicsTimeGetCurrent(&now);
+        if (epicsTimeDiffInSeconds(&now, &brakeIdleSince_) >= BRAKE_IDLE_HOLD_TIME) {
+            brakeEngagePending_ = false;
+            setBrakeOutput(NULL, 0);
+        }
+    }
+//CHANGE
   iHighLimit = (iAxisStatus & 0x10) ? 1 : 0;
   iLowLimit  = (iAxisStatus & 0x20) ? 1 : 0;
   if (homeState_ >> 1) {
