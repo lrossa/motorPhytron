@@ -1193,3 +1193,15 @@ record(ao, "$(P)$(M)-BRAKE-RELEASE-TIME")
     info(asyn:READBACK, "1")
     info(autosaveFields, "VAL")
 }
+################################################################################
+# Time to hold the brake before  (seconds)
+################################################################################
+record(ao, "$(P)$(M)-BRAKE-IDLE-HOLD-TIME")
+{
+    field(DESC, "time to wait befor brake")
+    field(DTYP, "asynFloat64")
+    field(EGU, "sec")
+    field(OUT, "@asyn($(PORT), $(ADDR), $(TIMEOUT))AXIS_BRAKE_IDLE_HOLD_TIME")
+    info(asyn:READBACK, "1")
+    info(autosaveFields, "VAL")
+}

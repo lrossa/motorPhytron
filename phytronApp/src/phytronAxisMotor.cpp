@@ -75,6 +75,8 @@ using namespace std;
 //Specify maximum sleep time after brake was (de)activated in seconds
 #define MAXIMUM_BRAKE_TIME 10.0
 
+#define MAXIMUM_BRAKE_IDLE_HOLD_TIME 5.0
+
 //static size of fixed array
 #define ARRAY_SIZE(x) ((int)(sizeof(x) / sizeof((x)[0])))
 
@@ -168,6 +170,7 @@ phytronController::phytronController(phytronController::TYPE iCtrlType, const ch
   createParam(axisDisableMotorString,     asynParamInt32,   &this->axisDisableMotor_);
   createParam(axisBrakeEngageTimeString,  asynParamFloat64, &this->axisBrakeEngageTime_);
   createParam(axisBrakeReleaseTimeString, asynParamFloat64, &this->axisBrakeReleaseTime_);
+  createParam(axisBrakeIdleHoldTimeString,asynParamFloat64, &this->axisBrakeIdleHoldTime_);
   createParam(directCommandString,        asynParamOctet,   &this->directCommand_);
   createParam(directReplyString,          asynParamOctet,   &this->directReply_);
   createParam(directStatusString,         asynParamInt32,   &this->directStatus_);
@@ -519,6 +522,9 @@ asynStatus phytronController::readFloat64(asynUser *pasynUser, epicsFloat64 *pdV
   } else if(pasynUser->reason == axisBrakeReleaseTime_){
     *pdValue = pAxis->brakeReleaseTime_;
     return asynSuccess;
+  } else if(pasynUser->reason == axisBrakeIdleHoldTime_){
+      *pdValue = pAxis->brakeIdleHoldTime_;
+      return asynSuccess;
   }
 
   if (this->outString_[0]){
@@ -555,6 +561,10 @@ asynStatus phytronController::writeFloat64(asynUser* pasynUser, epicsFloat64 dVa
     if (dValue > MAXIMUM_BRAKE_TIME)
       dValue = MAXIMUM_BRAKE_TIME;
     pAxis->brakeReleaseTime_ = dValue > 0.0 ? dValue : 0.0;
+  } else if (pasynUser->reason == axisBrakeIdleHoldTime_) {
+      if (dValue > MAXIMUM_BRAKE_IDLE_HOLD_TIME)
+          dValue = MAXIMUM_BRAKE_IDLE_HOLD_TIME;
+      pAxis->brakeIdleHoldTime_ = dValue > 0.0 ? dValue : 0.0;
   }
 
   //Call base implementation
@@ -1407,6 +1417,7 @@ phytronAxis::phytronAxis(phytronController *pC, int iAxisNo)
   : asynMotorAxis(pC, iAxisNo)
   , brakeOutput_(0.0)
   , disableMotor_(0)
+  , brakeEngagePending_(false)
   , brakeEngageTime_(0.0)
   , brakeReleaseTime_(0.0)
   , pC_(pC)
@@ -1587,6 +1598,7 @@ asynStatus phytronAxis::configureBrake(float fOutput, bool bDisableMotor, double
     dReleaseTime = MAXIMUM_BRAKE_TIME;
   brakeEngageTime_  = dEngageTime  > 0.0 ? dEngageTime  : 0.0;
   brakeReleaseTime_ = dReleaseTime > 0.0 ? dReleaseTime : 0.0;
+  brakeEngagePending_ = false;
   setBrakeOutput(NULL, brakeReleased_);
   //printf("setting brake for axis %s: output=%.15g disable=%d engagetime=%.15g releasetime=%.15g released=%d\n",
   //       axisModuleNo_, brakeOutput_, disableMotor_, brakeEngageTime_, brakeReleaseTime_, brakeReleased_);
@@ -1682,6 +1694,7 @@ asynStatus phytronAxis::move(double position, int relative, double minVelocity, 
   phyStatus = setAcceleration(&asCommands, acceleration, stdMove);
   CHECK_AXIS("move", "Setting the acceleration", this, return pC_->phyToAsyn(phyStatus));
 
+  brakeEngagePending_ = false;
   setBrakeOutput(&asCommands, 1);
   CHECK_AXIS("move", "Setting the brake", this, return pC_->phyToAsyn(phyStatus));
 
@@ -1724,6 +1737,7 @@ asynStatus phytronAxis::home(double minVelocity, double maxVelocity, double acce
   phyStatus =  setAcceleration(&asCommands, acceleration, homeMove);
   CHECK_AXIS("home", "Setting the acceleration", this, return pC_->phyToAsyn(phyStatus));
 
+  brakeEngagePending_ = false;
   setBrakeOutput(&asCommands, 1);
   CHECK_AXIS("home", "Setting the brake", this, return pC_->phyToAsyn(phyStatus));
 
@@ -1795,6 +1809,7 @@ asynStatus phytronAxis::moveVelocity(double minVelocity, double maxVelocity, dou
   phyStatus = setAcceleration(&asCommands, acceleration, stdMove);
   CHECK_AXIS("moveVelocity", "Setting the acceleration", this, );
 
+  brakeEngagePending_ = false;
   setBrakeOutput(&asCommands, 1);
 
   asCommands.push_back(std::string(axisModuleNo_) + (maxVelocity < 0. ? "L-" : "L+"));
@@ -1992,6 +2007,7 @@ bool phytronAxis::parseAnswer(std::vector<std::string> &asValues)
   bool bResult(true), bMoving, bProblem(false);
   double dRatio;
   epicsInt32 iOldDone(0);
+  epicsTimeStamp brakeIdleSince_;
   switch (pC_->iCtrlType_)
   {
     case phytronController::TYPE_PHYMOTION:
@@ -2098,7 +2114,7 @@ bool phytronAxis::parseAnswer(std::vector<std::string> &asValues)
 
 // if (!iOldDone && !bMoving) // axis stopped
 //   setBrakeOutput(NULL, 0);
-    if (!iOldDone && !bMoving && ) { // axis just stopped
+    if (!iOldDone && !bMoving ) { // axis just stopped
         epicsTimeGetCurrent(&brakeIdleSince_);
         brakeEngagePending_ = true;
     }
@@ -2106,7 +2122,7 @@ bool phytronAxis::parseAnswer(std::vector<std::string> &asValues)
     if (brakeEngagePending_ && !bMoving) {
         epicsTimeStamp now;
         epicsTimeGetCurrent(&now);
-        if (epicsTimeDiffInSeconds(&now, &brakeIdleSince_) >= BRAKE_IDLE_HOLD_TIME) {
+        if (epicsTimeDiffInSeconds(&now, &brakeIdleSince_) >= MAXIMUM_BRAKE_IDLE_HOLD_TIME) {
             brakeEngagePending_ = false;
             setBrakeOutput(NULL, 0);
         }

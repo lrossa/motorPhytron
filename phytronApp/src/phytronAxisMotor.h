@@ -61,6 +61,7 @@ Lutz Rossa, Helmholtz-Zentrum Berlin fuer Materialien und Energy GmbH, 2021-2025
 #define axisDisableMotorString      "AXIS_DISABLE_MOTOR"
 #define axisBrakeEngageTimeString   "AXIS_BRAKE_ENGAGE_TIME"
 #define axisBrakeReleaseTimeString  "AXIS_BRAKE_RELEASE_TIME"
+#define axisBrakeIdleHoldTimeString "BRAKE_IDLE_HOLD_TIME"
 #define directCommandString         "DIRECT_COMMAND"
 #define directReplyString           "DIRECT_REPLY"
 #define directStatusString          "DIRECT_STATUS"
@@ -125,9 +126,11 @@ public:
 
   char  axisModuleNo_[6];         ///<Used by sprintf to form commands
   float brakeOutput_;             ///<<module>.<index> of digital output to drive for brake (or -1)
+  bool  brakeEngagePending_;      /// wait before brake is set ... on step scan the brake should not engage before a specific time passed
   int   disableMotor_;            ///<bit0: 0=keep motor enabled, 1=disable idle motor/enable when moved, bit1: 0=disabled, 1=enabled
   float brakeEngageTime_;         ///<time to engage brake (disable motor after this time in milliseconds)
   float brakeReleaseTime_;        ///<time to release brake (start move after this time in milliseconds)
+  float brakeIdleHoldTime_;       ///time to wait before brake is engaged
 
 protected:
   void appendRequestString(std::vector<std::string> &asCommands) const;
@@ -227,6 +230,7 @@ protected:
   int axisDisableMotor_;
   int axisBrakeEngageTime_;
   int axisBrakeReleaseTime_;
+  int axisBrakeIdleHoldTime_;
   int directCommand_;
   int directReply_;
   int directStatus_;
