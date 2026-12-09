@@ -1148,7 +1148,8 @@ record(ai, "$(P)$(M)-MOTOR-TEMP")
 ################################################################################
 record(ao, "$(P)$(M)-BRAKE-OUTPUT")
 {
-    field(DESC, "conf DO used for brake output(+-n.n or 0.0)")
+#   field(DESC, "conf DO used for brake output(+-n.n or 0.0)")
+    field(DESC, "conf. brake DO sel. (+-n.n or 0.0)")
     field(DTYP, "asynFloat64")
     field(OUT, "@asyn($(PORT), $(ADDR), $(TIMEOUT))AXIS_BRAKE_OUTPUT")
     info(asyn:READBACK, "1")

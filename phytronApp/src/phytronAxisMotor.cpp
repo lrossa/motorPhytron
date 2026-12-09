@@ -75,7 +75,7 @@ using namespace std;
 //Specify maximum sleep time after brake was (de)activated in seconds
 #define MAXIMUM_BRAKE_TIME 10.0
 
-#define MAXIMUM_BRAKE_IDLE_HOLD_TIME 5.0
+#define MAXIMUM_BRAKE_IDLE_HOLD_TIME 60.0
 
 //static size of fixed array
 #define ARRAY_SIZE(x) ((int)(sizeof(x) / sizeof((x)[0])))
@@ -1416,10 +1416,11 @@ failed:
 phytronAxis::phytronAxis(phytronController *pC, int iAxisNo)
   : asynMotorAxis(pC, iAxisNo)
   , brakeOutput_(0.0)
-  , disableMotor_(0)
   , brakeEngagePending_(false)
+  , disableMotor_(0)
   , brakeEngageTime_(0.0)
   , brakeReleaseTime_(0.0)
+  , brakeIdleHoldTime_(0.0)
   , pC_(pC)
   , lastStatus_(phytronSuccess)
   , brakeReleased_(0)
@@ -1433,6 +1434,7 @@ phytronAxis::phytronAxis(phytronController *pC, int iAxisNo)
   setIntegerParam(pC_->motorStatusHasEncoder_, 1);
   setDoubleParam(pC_->motorEncoderRatio_, 1);
   axisModuleNo_[0] = '\0';
+  epicsTimeGetCurrent(&brakeIdleSince_);
   switch (pC_->iCtrlType_)
   {
     case phytronController::TYPE_PHYMOTION:
@@ -1972,21 +1974,21 @@ void phytronAxis::appendRequestString(std::vector<std::string> &asCommands) cons
       if (iPollMethod == pollMethodSerial) {
         // old default method, which uses 4 requests
         asCommands.push_back(std::string(pszAxis) + "P20R");
-        asCommands.push_back(std::string(pszAxis) + "P22R");
+        asCommands.push_back(std::string(pszAxis) + "P21R");
         asCommands.push_back(std::string(pszAxis) + "==H");
         asCommands.push_back(std::string("SE") + &pszAxis[1]);
       } else {
         // new method: fix race condition and substitutes "==H" with result of "SE"-bit 0
         asCommands.push_back(std::string("SE") + &pszAxis[1]);
         asCommands.push_back(std::string(pszAxis) + "P20R");
-        asCommands.push_back(std::string(pszAxis) + "P22R");
+        asCommands.push_back(std::string(pszAxis) + "P21R");
       }
       break;
     case phytronController::TYPE_MCC:
       asCommands.push_back(std::string(pszAxis) + "=H"); // idle
       asCommands.push_back(std::string(pszAxis) + "=E"); // power-stage error
       asCommands.push_back(std::string(pszAxis) + "P20R");
-      asCommands.push_back(std::string(pszAxis) + "P22R");
+      asCommands.push_back(std::string(pszAxis) + "P21R");
       break;
   }
 }
@@ -2007,7 +2009,6 @@ bool phytronAxis::parseAnswer(std::vector<std::string> &asValues)
   bool bResult(true), bMoving, bProblem(false);
   double dRatio;
   epicsInt32 iOldDone(0);
-  epicsTimeStamp brakeIdleSince_;
   switch (pC_->iCtrlType_)
   {
     case phytronController::TYPE_PHYMOTION:
@@ -2122,7 +2123,7 @@ bool phytronAxis::parseAnswer(std::vector<std::string> &asValues)
     if (brakeEngagePending_ && !bMoving) {
         epicsTimeStamp now;
         epicsTimeGetCurrent(&now);
-        if (epicsTimeDiffInSeconds(&now, &brakeIdleSince_) >= MAXIMUM_BRAKE_IDLE_HOLD_TIME) {
+        if (epicsTimeDiffInSeconds(&now, &brakeIdleSince_) >= brakeIdleHoldTime_) {
             brakeEngagePending_ = false;
             setBrakeOutput(NULL, 0);
         }
