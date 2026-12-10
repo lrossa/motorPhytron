@@ -121,8 +121,8 @@ public:
 
   // phytron axis functions
   static int phytronCreateAxis(const char* szControllerName, int iModule, int iAxis);
-  static int phytronBrakeOutput(const char* szControllerName, float fAxis, float fOutput, int bDisableMotor, double dEngageTime, double dReleaseTime);
-  asynStatus configureBrake(float fOutput, bool bDisableMotor, double dEngageTime, double dReleaseTime);
+  static int phytronBrakeOutput(const char* szControllerName, float fAxis, float fOutput, int bDisableMotor, double dEngageTime, double dReleaseTime, double dIdleTime);
+  asynStatus configureBrake(float fOutput, bool bDisableMotor, double dEngageTime, double dReleaseTime, double dIdleTime);
 
   char  axisModuleNo_[6];         ///<Used by sprintf to form commands
   float brakeOutput_;             ///<<module>.<index> of digital output to drive for brake (or -1)

@@ -1362,7 +1362,7 @@ int phytronAxis::phytronCreateAxis(const char* szControllerName, int iModule, in
  * \param[in] dEngageTime         time to engage brake (disable motor after this time in milliseconds, max. 10 sec)
  * \param[in] dReleaseTime        time to release brake (start move after this time in milliseconds, max. 10 sec)
  */
-int phytronAxis::phytronBrakeOutput(const char* szControllerName, float fAxis, float fOutput, int bDisableMotor, double dEngageTime, double dReleaseTime)
+int phytronAxis::phytronBrakeOutput(const char* szControllerName, float fAxis, float fOutput, int bDisableMotor, double dEngageTime, double dReleaseTime, double dIdleTime)
 {
   char szAxisNo[6];
   uint32_t i, j;
@@ -1397,7 +1397,7 @@ int phytronAxis::phytronBrakeOutput(const char* szControllerName, float fAxis, f
 
       // found axis on controller: store data
       return pA->configureBrake(fOutput, bDisableMotor != 0,
-                                dEngageTime / 1000., dReleaseTime / 1000.);
+                                dEngageTime / 1000., dReleaseTime / 1000., dIdleTime);
     }
     break; // controller found, but not axis
   }
@@ -1590,7 +1590,7 @@ phytronStatus phytronAxis::setAcceleration(std::vector<std::string>* pCmdList, d
  * \param[in] dEngageTime    time to engage brake (disable motor after this time in seconds, max. 10 sec)
  * \param[in] dReleaseTime   time to release brake (start move after this time in seconds, max. 10 sec)
  */
-asynStatus phytronAxis::configureBrake(float fOutput, bool bDisableMotor, double dEngageTime, double dReleaseTime)
+asynStatus phytronAxis::configureBrake(float fOutput, bool bDisableMotor, double dEngageTime, double dReleaseTime, double dIdleTime)
 {
   brakeOutput_  = floor(10.0 * ((fOutput > -100.0 && fOutput < 100.0) ? fOutput : 0.0) + 0.5) / 10.0;
   disableMotor_ = (disableMotor_ & (~1)) | (bDisableMotor ? 1 : 0);
@@ -1598,8 +1598,11 @@ asynStatus phytronAxis::configureBrake(float fOutput, bool bDisableMotor, double
     dEngageTime  = MAXIMUM_BRAKE_TIME;
   if (dReleaseTime > MAXIMUM_BRAKE_TIME)
     dReleaseTime = MAXIMUM_BRAKE_TIME;
+  if (dIdleTime > MAXIMUM_BRAKE_IDLE_HOLD_TIME)
+    dIdleTime = MAXIMUM_BRAKE_IDLE_HOLD_TIME;
   brakeEngageTime_  = dEngageTime  > 0.0 ? dEngageTime  : 0.0;
   brakeReleaseTime_ = dReleaseTime > 0.0 ? dReleaseTime : 0.0;
+  brakeIdleHoldTime_ = dIdleTime   > 0.0 ? dIdleTime    : 0.0;
   brakeEngagePending_ = false;
   setBrakeOutput(NULL, brakeReleased_);
   //printf("setting brake for axis %s: output=%.15g disable=%d engagetime=%.15g releasetime=%.15g released=%d\n",
