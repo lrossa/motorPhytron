@@ -1699,9 +1699,13 @@ asynStatus phytronAxis::move(double position, int relative, double minVelocity, 
   phyStatus = setAcceleration(&asCommands, acceleration, stdMove);
   CHECK_AXIS("move", "Setting the acceleration", this, return pC_->phyToAsyn(phyStatus));
 
-  brakeEngagePending_ = false;
-  setBrakeOutput(&asCommands, 1);
-  CHECK_AXIS("move", "Setting the brake", this, return pC_->phyToAsyn(phyStatus));
+  epicsTimeStamp now;
+  epicsTimeGetCurrent(&now);
+  if (epicsTimeDiffInSeconds(&now, &brakeIdleSince_)){//
+    brakeEngagePending_ = false;
+    setBrakeOutput(&asCommands, 1);
+    CHECK_AXIS("move", "Setting the brake", this, return pC_->phyToAsyn(phyStatus));
+  }
 
   if (relative) {
     sprintf(pC_->outString_, "%s%c%d", axisModuleNo_, position>0 ? '+':'-', abs(NINT(position)));
