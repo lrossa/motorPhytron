@@ -1589,6 +1589,7 @@ phytronStatus phytronAxis::setAcceleration(std::vector<std::string>* pCmdList, d
  * \param[in] bDisableMotor  0=keep motor enabled, 1=disable idle motor/enable when moved
  * \param[in] dEngageTime    time to engage brake (disable motor after this time in seconds, max. 10 sec)
  * \param[in] dReleaseTime   time to release brake (start move after this time in seconds, max. 10 sec)
+ * \param[in] dIdleTime      time the brake needs to be idle to prevent fast break toggle; some stepscans benefit
  */
 asynStatus phytronAxis::configureBrake(float fOutput, bool bDisableMotor, double dEngageTime, double dReleaseTime, double dIdleTime)
 {
@@ -1621,29 +1622,31 @@ phytronStatus phytronAxis::setBrakeOutput(std::vector<std::string>* pCmdList, bo
   //printf("setting brake output for axis %s: wantmove=%d output=%.15g disable=%d engagetime=%.15g releasetime=%.15g released=%d\n",
   //       axisModuleNo_, bWantToMoveMotor, brakeOutput_, disableMotor_, brakeEngageTime_, brakeReleaseTime_, brakeReleased_);
   if (!pCmdList) pCmdList = &asCommands;
-  brakeReleased_ = bWantToMoveMotor;
   if (bWantToMoveMotor) {
-    // activate motor output
-    if (!(disableMotor_ & 2)) {
-      pCmdList->push_back(std::string(axisModuleNo_) + "MA");
-      disableMotor_ |= 2;
-    }
-    if (fabs(brakeOutput_) > 0.0) {
-      // release brake
-      if (pC_->iCtrlType_ == phytronController::TYPE_PHYMOTION)
-        sprintf(pC_->outString_, "A%.1f%c", fabs(brakeOutput_), brakeOutput_ > 0.0 ? 'S' : 'R');
-      else
-        sprintf(pC_->outString_, "A%d%c", static_cast<int>(fabs(10. * brakeOutput_ + 0.5)) % 10, brakeOutput_ > 0.0 ? 'S' : 'R');
-      pCmdList->push_back(const_cast<const char*>(pC_->outString_));
-    }
+    if (!brakeReleased_) {
+      // activate motor output
+      if (!(disableMotor_ & 2)) {
+        pCmdList->push_back(std::string(axisModuleNo_) + "MA");
+        disableMotor_ |= 2;
+      }
+      if (fabs(brakeOutput_) > 0.0) {
+        // release brake
+        if (pC_->iCtrlType_ == phytronController::TYPE_PHYMOTION)
+          sprintf(pC_->outString_, "A%.1f%c", fabs(brakeOutput_), brakeOutput_ > 0.0 ? 'S' : 'R');
+        else
+          sprintf(pC_->outString_, "A%d%c", static_cast<int>(fabs(10. * brakeOutput_ + 0.5)) % 10, brakeOutput_ > 0.0 ? 'S' : 'R');
+        pCmdList->push_back(const_cast<const char*>(pC_->outString_));
+      }
 
-    if (pCmdList == &asCommands || brakeReleaseTime_ > 0.0) {
-      pC_->sendPhytronMultiCommand(*pCmdList, asCommands, false, false);
-      pCmdList->clear();
-    }
+      if (pCmdList == &asCommands || brakeReleaseTime_ > 0.0) {
+        pC_->sendPhytronMultiCommand(*pCmdList, asCommands, false, false);
+        pCmdList->clear();
+      }
 
-    if (brakeReleaseTime_ > 0.0)
-      epicsThreadSleep(brakeReleaseTime_);
+      if (brakeReleaseTime_ > 0.0)
+        epicsThreadSleep(brakeReleaseTime_);
+    }
+    brakeReleased_ = bWantToMoveMotor;
     return phytronSuccess;
   }
 
@@ -1671,6 +1674,7 @@ phytronStatus phytronAxis::setBrakeOutput(std::vector<std::string>* pCmdList, bo
       pCmdList->clear();
     }
   }
+  brakeReleased_ = bWantToMoveMotor;
   return phytronSuccess;
 }
 
@@ -1699,13 +1703,9 @@ asynStatus phytronAxis::move(double position, int relative, double minVelocity, 
   phyStatus = setAcceleration(&asCommands, acceleration, stdMove);
   CHECK_AXIS("move", "Setting the acceleration", this, return pC_->phyToAsyn(phyStatus));
 
-  epicsTimeStamp now;
-  epicsTimeGetCurrent(&now);
-  if (epicsTimeDiffInSeconds(&now, &brakeIdleSince_)){//
-    brakeEngagePending_ = false;
-    setBrakeOutput(&asCommands, 1);
-    CHECK_AXIS("move", "Setting the brake", this, return pC_->phyToAsyn(phyStatus));
-  }
+  brakeEngagePending_ = false;
+  setBrakeOutput(&asCommands, 1);
+  CHECK_AXIS("move", "Setting the brake", this, return pC_->phyToAsyn(phyStatus));
 
   if (relative) {
     sprintf(pC_->outString_, "%s%c%d", axisModuleNo_, position>0 ? '+':'-', abs(NINT(position)));
