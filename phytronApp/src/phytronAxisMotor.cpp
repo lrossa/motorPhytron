@@ -74,7 +74,7 @@ using namespace std;
 
 //Specify maximum sleep time after brake was (de)activated in seconds
 #define MAXIMUM_BRAKE_TIME 10.0
-
+//TBD is that a breake property OR a operators wish
 #define MAXIMUM_BRAKE_IDLE_HOLD_TIME 60.0
 
 //static size of fixed array
@@ -240,17 +240,6 @@ phytronController::phytronController(phytronController::TYPE iCtrlType, const ch
     else
       sendPhytronCommand(std::string("IM0"), sCtrlType_);
     sCtrlType_ = escapeC(sCtrlType_);
-/*
-IVDie Anzahl der Module auslesen.
-IVAIOnSystem Softwarestand des n-ten AIOM Moduls lesen.
-IVIOnSystem Softwarestand des n-ten DIOM Moduls lesen.
-IVIDXnSystem Softwarestand des n-ten I1AM oder IDX Moduls lesen.
-IVMSystem Softwarestand des MCM Moduls lesen.
-IV0Die Softwareversion des MCM Moduls lesen (Loader, System-Lib,
-MiniLog System)
-IVmDie Softwareversion des Moduls m (Loader, System-Lib, MiniLog
-System) wird gelesen (NUR PC).
-*/
     startPoller(iMovingPollPeriod, iIdlePollPeriod, 5);
   }
 }
@@ -1981,21 +1970,21 @@ void phytronAxis::appendRequestString(std::vector<std::string> &asCommands) cons
       if (iPollMethod == pollMethodSerial) {
         // old default method, which uses 4 requests
         asCommands.push_back(std::string(pszAxis) + "P20R");
-        asCommands.push_back(std::string(pszAxis) + "P21R");
+        asCommands.push_back(std::string(pszAxis) + "P22R");
         asCommands.push_back(std::string(pszAxis) + "==H");
         asCommands.push_back(std::string("SE") + &pszAxis[1]);
       } else {
         // new method: fix race condition and substitutes "==H" with result of "SE"-bit 0
         asCommands.push_back(std::string("SE") + &pszAxis[1]);
         asCommands.push_back(std::string(pszAxis) + "P20R");
-        asCommands.push_back(std::string(pszAxis) + "P21R");
+        asCommands.push_back(std::string(pszAxis) + "P22R");
       }
       break;
     case phytronController::TYPE_MCC:
       asCommands.push_back(std::string(pszAxis) + "=H"); // idle
       asCommands.push_back(std::string(pszAxis) + "=E"); // power-stage error
       asCommands.push_back(std::string(pszAxis) + "P20R");
-      asCommands.push_back(std::string(pszAxis) + "P21R");
+      asCommands.push_back(std::string(pszAxis) + "P22R");
       break;
   }
 }
