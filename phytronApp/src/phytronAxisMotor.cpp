@@ -74,7 +74,8 @@ using namespace std;
 
 //Specify maximum sleep time after brake was (de)activated in seconds
 #define MAXIMUM_BRAKE_TIME 10.0
-//TBD is that a breake property OR a operators wish
+//Specify maximum time to wait before brake is set again
+//this is for stepscans avoiding closing brake every 3 seconds for instance
 #define MAXIMUM_BRAKE_IDLE_HOLD_TIME 60.0
 
 //static size of fixed array
